@@ -1,19 +1,18 @@
-//
-//  SignUpView.swift
-//  PlantCareTracker
-//
-//  Created by Boobesh on 30/11/26.
-//
-
 
 import SwiftUI
 
 struct SignUpView: View {
 
+    @StateObject private var viewModel = AuthenticationViewModel()
+
     @State private var fullName = ""
     @State private var email = ""
     @State private var password = ""
     @State private var confirmPassword = ""
+
+    @State private var validationMessage = ""
+
+    var onSignUpSuccess: () -> Void = {}
 
     var body: some View {
 
@@ -21,7 +20,6 @@ struct SignUpView: View {
 
             Spacer()
 
-            // App Logo
             Image(systemName: "leaf.fill")
                 .font(.system(size: 60))
                 .foregroundStyle(.green)
@@ -34,7 +32,6 @@ struct SignUpView: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
 
-            // Registration Form
             VStack(spacing: 15) {
 
                 TextField("Full Name", text: $fullName)
@@ -62,27 +59,82 @@ struct SignUpView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 12))
             }
 
-            // Sign Up Button
+            if !validationMessage.isEmpty {
+                Text(validationMessage)
+                    .foregroundStyle(.red)
+                    .font(.caption)
+            }
+
+            if !viewModel.errorMessage.isEmpty {
+                Text(viewModel.errorMessage)
+                    .foregroundStyle(.red)
+                    .font(.caption)
+                    .multilineTextAlignment(.center)
+            }
+
             Button {
 
-                print("Sign Up clicked")
-                print("Name: \(fullName)")
-                print("Email: \(email)")
+                Task {
 
-                if password != confirmPassword {
-                    print("Passwords do not match")
+                    validationMessage = ""
+
+                    let trimmedName = fullName.trimmingCharacters(
+                        in: .whitespacesAndNewlines
+                    )
+
+                    let trimmedEmail = email.trimmingCharacters(
+                        in: .whitespacesAndNewlines
+                    )
+
+                    if trimmedName.isEmpty {
+                        validationMessage = "Please enter your name."
+
+                    } else if trimmedEmail.isEmpty || password.isEmpty {
+                        validationMessage = "Please fill all required fields."
+
+                    } else if password != confirmPassword {
+                        validationMessage = "Passwords do not match."
+
+                    } else if password.count < 6 {
+                        validationMessage = "Password must contain at least 6 characters."
+
+                    } else {
+
+                        await viewModel.signUp(
+                            name: trimmedName,
+                            email: trimmedEmail,
+                            password: password
+                        )
+
+                        if viewModel.isAuthenticated {
+                            onSignUpSuccess()
+                        }
+                    }
                 }
 
             } label: {
 
-                Text("Create Account")
-                    .fontWeight(.bold)
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity)
-                    .padding()
-                    .background(.green)
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                if viewModel.isLoading {
+
+                    ProgressView()
+                        .tint(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                        .background(.green)
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+
+                } else {
+
+                    Text("Create Account")
+                        .fontWeight(.bold)
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                        .background(.green)
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                }
             }
+            .disabled(viewModel.isLoading)
 
             Spacer()
         }

@@ -1,31 +1,38 @@
-//
-//  PlantCareTrackerApp.swift
-//  PlantCareTracker
-//
-//  Created by Boobesh on 30/11/26.
-//
 
 import SwiftUI
 import SwiftData
+import FirebaseCore
 
 @main
 struct PlantCareTrackerApp: App {
+
     var sharedModelContainer: ModelContainer = {
         let schema = Schema([
-            Plant.self,
+            Plant.self
         ])
-        let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
+
+        let modelConfiguration = ModelConfiguration(
+            schema: schema,
+            isStoredInMemoryOnly: false
+        )
 
         do {
-            return try ModelContainer(for: schema, configurations: [modelConfiguration])
+            return try ModelContainer(
+                for: schema,
+                configurations: [modelConfiguration]
+            )
         } catch {
             fatalError("Could not create ModelContainer: \(error)")
         }
     }()
 
+    init() {
+        FirebaseApp.configure()
+    }
+
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            AuthenticationGateView()
         }
         .modelContainer(sharedModelContainer)
     }

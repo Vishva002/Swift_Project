@@ -1,18 +1,15 @@
-//
-//  LoginView.swift
-//  PlantCareTracker
-//
-//  Created by Vishva on 30/11/26.
-
-//
-
 
 import SwiftUI
 
 struct LoginView: View {
 
+    @StateObject private var viewModel = AuthenticationViewModel()
+
     @State private var email = ""
     @State private var password = ""
+
+    var onLoginSuccess: () -> Void = {}
+    var onSignUpSuccess: () -> Void = {}
 
     var body: some View {
 
@@ -53,7 +50,14 @@ struct LoginView: View {
                         .padding()
                         .background(Color.gray.opacity(0.1))
                         .clipShape(RoundedRectangle(cornerRadius: 12))
+                }
 
+                // Error Message
+                if !viewModel.errorMessage.isEmpty {
+                    Text(viewModel.errorMessage)
+                        .foregroundStyle(.red)
+                        .font(.caption)
+                        .multilineTextAlignment(.center)
                 }
 
                 // Forgot Password
@@ -68,18 +72,44 @@ struct LoginView: View {
 
                 // Sign In Button
                 Button {
-                    print("Sign In clicked")
-                    print("Email: \(email)")
+
+                    Task {
+
+                        await viewModel.signIn(
+                            email: email.trimmingCharacters(
+                                in: .whitespacesAndNewlines
+                            ),
+                            password: password
+                        )
+
+                        if viewModel.isAuthenticated {
+                            onLoginSuccess()
+                        }
+                    }
+
                 } label: {
 
-                    Text("Sign In")
-                        .fontWeight(.bold)
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding()
-                        .background(.green)
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                    if viewModel.isLoading {
+
+                        ProgressView()
+                            .tint(.white)
+                            .frame(maxWidth: .infinity)
+                            .padding()
+                            .background(.green)
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+
+                    } else {
+
+                        Text("Sign In")
+                            .fontWeight(.bold)
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity)
+                            .padding()
+                            .background(.green)
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                    }
                 }
+                .disabled(viewModel.isLoading)
 
                 // Sign Up Navigation
                 HStack {
@@ -87,7 +117,10 @@ struct LoginView: View {
                     Text("Don't have an account?")
                         .foregroundStyle(.secondary)
 
-                    NavigationLink(destination: SignUpView()) {
+                    NavigationLink(
+                        destination: SignUpView(onSignUpSuccess: onSignUpSuccess)
+                    ) {
+
                         Text("Sign Up")
                             .fontWeight(.bold)
                             .foregroundStyle(.green)
@@ -105,4 +138,3 @@ struct LoginView: View {
 #Preview {
     LoginView()
 }
-

@@ -10,8 +10,31 @@
       "Base",
     ],
   },
+  "packages": [
+    {
+      "kind": "remote",
+      "repository": "https://github.com/firebase/firebase-ios-sdk.git",
+      "version": {
+        "up-to-next-major-version": "13.2.0",
+      },
+    },
+  ],
   "files": [
-    { "kind": "folder", "path": "PlantCareTracker", "target-membership": [ "PlantCareTracker" ] },
+    {
+      "kind": "folder",
+      "path": "PlantCareTracker",
+      "target-membership": [
+        "PlantCareTracker",
+      ],
+      "membership-exceptions": [
+        {
+          "target": "PlantCareTracker",
+          "exclusions": [
+            "Info.plist",
+          ],
+        },
+      ],
+    },
     { "kind": "folder", "path": "PlantCareTrackerTests", "target-membership": [ "PlantCareTrackerTests" ] },
     { "kind": "folder", "path": "PlantCareTrackerUITests", "target-membership": [ "PlantCareTrackerUITests" ] },
     {
@@ -35,6 +58,13 @@
         "frameworks",
         "resources",
       ],
+      "package-product-members": [
+        {
+          "package": "firebase-ios-sdk",
+          "product-name": "FirebaseAuth",
+          "build-phase": { "build-phase": "frameworks" },
+        },
+      ],
       "build-settings": {
         "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
         "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
@@ -42,6 +72,8 @@
         "CURRENT_PROJECT_VERSION": "1",
         "ENABLE_PREVIEWS": "YES",
         "GENERATE_INFOPLIST_FILE": "YES",
+        "INFOPLIST_FILE": "PlantCareTracker/Info.plist",
+        "INFOPLIST_KEY_NSFaceIDUsageDescription": "lant Care Tracker uses Face ID to securely unlock your plant collection",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation": "YES",
         "INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents": "YES",
         "INFOPLIST_KEY_UILaunchScreen_Generation": "YES",
