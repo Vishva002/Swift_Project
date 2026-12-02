@@ -8,30 +8,21 @@ struct PlantDetailView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
 
-    @Bindable var plant: Plant
+    let plant: Plant
 
-    @State private var showWateredMessage = false
+    @StateObject private var viewModel: PlantDetailViewModel
+
     @State private var showEditSheet = false
     @State private var showDeleteAlert = false
-    @State private var errorMessage = ""
 
-    // MARK: - Next Watering Date
+    // MARK: - Initializer
 
-    private var nextWateringDate: Date {
+    init(plant: Plant) {
+        self.plant = plant
 
-        Calendar.current.date(
-            byAdding: .day,
-            value: plant.wateringInterval,
-            to: plant.lastWatered
-        ) ?? plant.lastWatered
-    }
-
-    // MARK: - Watering Status
-
-    private var needsWater: Bool {
-
-        Calendar.current.startOfDay(for: nextWateringDate) <=
-        Calendar.current.startOfDay(for: Date())
+        _viewModel = StateObject(
+            wrappedValue: PlantDetailViewModel()
+        )
     }
 
     // MARK: - Body
@@ -67,7 +58,9 @@ struct PlantDetailView: View {
                 }
                 .frame(height: 260)
                 .frame(maxWidth: .infinity)
-                .clipShape(RoundedRectangle(cornerRadius: 20))
+                .clipShape(
+                    RoundedRectangle(cornerRadius: 20)
+                )
 
                 // MARK: - Plant Name
 
@@ -77,9 +70,84 @@ struct PlantDetailView: View {
                         .font(.largeTitle)
                         .fontWeight(.bold)
 
-                    Label(plant.plantType, systemImage: "leaf")
-                        .foregroundStyle(.secondary)
+                    Label(
+                        plant.plantType,
+                        systemImage: "leaf"
+                    )
+                    .foregroundStyle(.secondary)
                 }
+
+                // MARK: - Plant Information
+
+                VStack(alignment: .leading, spacing: 15) {
+
+                    Text("Plant Information")
+                        .font(.title3)
+                        .fontWeight(.bold)
+
+                    // Location
+
+                    HStack {
+
+                        Label(
+                            "Location",
+                            systemImage: "location.fill"
+                        )
+
+                        Spacer()
+
+                        Text(plant.location)
+                            .fontWeight(.semibold)
+                    }
+
+                    Divider()
+
+                    // Sunlight Requirement
+
+                    HStack {
+
+                        Label(
+                            "Sunlight",
+                            systemImage: "sun.max.fill"
+                        )
+
+                        Spacer()
+
+                        Text(plant.sunlightNeed)
+                            .fontWeight(.semibold)
+                    }
+
+                    Divider()
+
+                    // Care Notes
+
+                    VStack(alignment: .leading, spacing: 8) {
+
+                        Label(
+                            "Care Notes",
+                            systemImage: "note.text"
+                        )
+                        .fontWeight(.medium)
+
+                        Text(
+                            plant.careNotes.isEmpty
+                            ? "No care notes added."
+                            : plant.careNotes
+                        )
+                        .foregroundStyle(.secondary)
+                        .frame(
+                            maxWidth: .infinity,
+                            alignment: .leading
+                        )
+                    }
+                }
+                .padding()
+                .background(
+                    Color(.secondarySystemGroupedBackground)
+                )
+                .clipShape(
+                    RoundedRectangle(cornerRadius: 18)
+                )
 
                 // MARK: - Watering Information
 
@@ -98,8 +166,10 @@ struct PlantDetailView: View {
 
                         Spacer()
 
-                        Text("Every \(plant.wateringInterval) days")
-                            .fontWeight(.semibold)
+                        Text(
+                            "Every \(plant.wateringInterval) days"
+                        )
+                        .fontWeight(.semibold)
                     }
 
                     Divider()
@@ -113,8 +183,11 @@ struct PlantDetailView: View {
 
                         Spacer()
 
-                        Text(plant.lastWatered, style: .date)
-                            .fontWeight(.semibold)
+                        Text(
+                            plant.lastWatered,
+                            style: .date
+                        )
+                        .fontWeight(.semibold)
                     }
 
                     Divider()
@@ -128,8 +201,11 @@ struct PlantDetailView: View {
 
                         Spacer()
 
-                        Text(nextWateringDate, style: .date)
-                            .fontWeight(.semibold)
+                        Text(
+                            viewModel.nextWateringDate(for: plant),
+                            style: .date
+                        )
+                        .fontWeight(.semibold)
                     }
 
                     Divider()
@@ -141,25 +217,36 @@ struct PlantDetailView: View {
                         Spacer()
 
                         Label(
-                            needsWater ? "Needs Water" : "Healthy",
-                            systemImage: needsWater
-                                ? "drop.fill"
-                                : "checkmark.circle.fill"
+                            viewModel.needsWater(plant)
+                            ? "Needs Water"
+                            : "Healthy",
+                            systemImage: viewModel.needsWater(plant)
+                            ? "drop.fill"
+                            : "checkmark.circle.fill"
                         )
                         .foregroundStyle(
-                            needsWater ? .blue : .green
+                            viewModel.needsWater(plant)
+                            ? .blue
+                            : .green
                         )
                     }
                 }
                 .padding()
-                .background(Color(.secondarySystemGroupedBackground))
-                .clipShape(RoundedRectangle(cornerRadius: 18))
+                .background(
+                    Color(.secondarySystemGroupedBackground)
+                )
+                .clipShape(
+                    RoundedRectangle(cornerRadius: 18)
+                )
 
                 // MARK: - Watering Button
 
                 Button {
 
-                    markAsWatered()
+                    viewModel.markAsWatered(
+                        plant: plant,
+                        modelContext: modelContext
+                    )
 
                 } label: {
 
@@ -172,7 +259,9 @@ struct PlantDetailView: View {
                     .frame(maxWidth: .infinity)
                     .padding()
                     .background(Color.green)
-                    .clipShape(RoundedRectangle(cornerRadius: 14))
+                    .clipShape(
+                        RoundedRectangle(cornerRadius: 14)
+                    )
                 }
 
                 // MARK: - Delete Button
@@ -192,13 +281,14 @@ struct PlantDetailView: View {
                     .frame(maxWidth: .infinity)
                     .padding()
                     .background(Color.red.opacity(0.08))
-                    .clipShape(RoundedRectangle(cornerRadius: 14))
+                    .clipShape(
+                        RoundedRectangle(cornerRadius: 14)
+                    )
                 }
             }
             .padding()
         }
         .background(Color(.systemGroupedBackground))
-
         .navigationTitle("Plant Details")
         .navigationBarTitleDisplayMode(.inline)
 
@@ -231,7 +321,7 @@ struct PlantDetailView: View {
 
         .alert(
             "Plant Watered Successfully!",
-            isPresented: $showWateredMessage
+            isPresented: $viewModel.showWateredMessage
         ) {
 
             Button("OK", role: .cancel) { }
@@ -252,7 +342,14 @@ struct PlantDetailView: View {
 
             Button("Delete", role: .destructive) {
 
-                deletePlant()
+                let deleted = viewModel.deletePlant(
+                    plant: plant,
+                    modelContext: modelContext
+                )
+
+                if deleted {
+                    dismiss()
+                }
             }
 
         } message: {
@@ -267,66 +364,24 @@ struct PlantDetailView: View {
         .alert(
             "Error",
             isPresented: Binding(
-                get: { !errorMessage.isEmpty },
-                set: { if !$0 { errorMessage = "" } }
+                get: {
+                    !viewModel.errorMessage.isEmpty
+                },
+                set: {
+                    if !$0 {
+                        viewModel.errorMessage = ""
+                    }
+                }
             )
         ) {
 
             Button("OK", role: .cancel) {
-
-                errorMessage = ""
+                viewModel.errorMessage = ""
             }
 
         } message: {
 
-            Text(errorMessage)
-        }
-    }
-
-    // MARK: - Mark as Watered
-
-    private func markAsWatered() {
-
-        plant.lastWatered = Date()
-
-        do {
-
-            try modelContext.save()
-
-            // Cancel previous reminder
-            NotificationService.shared.cancelReminder(for: plant)
-
-            // Schedule the next reminder
-            NotificationService.shared.scheduleReminder(for: plant)
-
-            showWateredMessage = true
-
-        } catch {
-
-            errorMessage = error.localizedDescription
-        }
-    }
-
-    // MARK: - Delete Plant
-
-    private func deletePlant() {
-
-        // Cancel scheduled reminder
-        NotificationService.shared.cancelReminder(for: plant)
-
-        // Delete plant
-        modelContext.delete(plant)
-
-        do {
-
-            try modelContext.save()
-
-            dismiss()
-
-        } catch {
-
-            errorMessage =
-                "Unable to delete plant: \(error.localizedDescription)"
+            Text(viewModel.errorMessage)
         }
     }
 }
@@ -341,7 +396,10 @@ struct PlantDetailView: View {
             plantType: "Outdoor",
             wateringInterval: 3,
             lastWatered: Date(),
-            imageName: "leaf.fill"
+            imageName: "leaf.fill",
+            location: "Garden",
+            sunlightNeed: "Full Sun",
+            careNotes: "Water regularly and provide enough sunlight."
         )
     )
     .modelContainer(for: Plant.self)

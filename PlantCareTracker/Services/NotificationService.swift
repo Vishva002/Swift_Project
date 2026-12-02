@@ -8,7 +8,7 @@ class NotificationService {
 
     private init() { }
 
-    // MARK: - Request Notification Permission
+    // MARK: - Request Permission
 
     func requestPermission() async -> Bool {
 
@@ -16,9 +16,30 @@ class NotificationService {
 
         do {
 
-            return try await center.requestAuthorization(
-                options: [.alert, .sound, .badge]
-            )
+            let settings = await center.notificationSettings()
+
+            switch settings.authorizationStatus {
+
+            case .authorized, .provisional, .ephemeral:
+                return true
+
+            case .denied:
+                print("Notification permission denied.")
+                return false
+
+            case .notDetermined:
+
+                let granted = try await center.requestAuthorization(
+                    options: [.alert, .sound, .badge]
+                )
+
+                print("Notification permission granted: \(granted)")
+
+                return granted
+
+            @unknown default:
+                return false
+            }
 
         } catch {
 
@@ -27,54 +48,63 @@ class NotificationService {
         }
     }
 
-    // MARK: - Schedule Watering Reminder
+    // MARK: - Schedule Reminder
 
     func scheduleReminder(for plant: Plant) {
 
-        let content = UNMutableNotificationContent()
+        let center = UNUserNotificationCenter.current()
 
-        content.title = "Time to water your \(plant.name)! 🌱"
+        center.getNotificationSettings { settings in
 
-        content.body = "Your plant needs water today. Keep it healthy!"
+            guard settings.authorizationStatus == .authorized ||
+                  settings.authorizationStatus == .provisional else {
 
-        content.sound = .default
+                print("Cannot schedule: Notification permission unavailable.")
+                return
+            }
 
-        let calendar = Calendar.current
+            let content = UNMutableNotificationContent()
 
-        guard let nextWateringDate = calendar.date(
-            byAdding: .day,
-            value: plant.wateringInterval,
-            to: plant.lastWatered
-        ) else {
-            return
-        }
+            content.title = "Time to water your \(plant.name)! 🌱"
+            content.body = "Your plant needs water today. Keep it healthy!"
+            content.sound = .default
 
-        let components = calendar.dateComponents(
-            [.year, .month, .day, .hour, .minute],
-            from: nextWateringDate
-        )
+            let calendar = Calendar.current
 
-        var reminderComponents = components
+            guard let nextWateringDate = calendar.date(
+                byAdding: .day,
+                value: plant.wateringInterval,
+                to: plant.lastWatered
+            ) else {
+                return
+            }
 
-        // Schedule reminder at 9 AM
-        reminderComponents.hour = 9
-        reminderComponents.minute = 0
+            var components = calendar.dateComponents(
+                [.year, .month, .day],
+                from: nextWateringDate
+            )
 
-        let trigger = UNCalendarNotificationTrigger(
-            dateMatching: reminderComponents,
-            repeats: false
-        )
+            components.hour = 9
+            components.minute = 0
 
-        let request = UNNotificationRequest(
-            identifier: "plant-\(plant.id.uuidString)",
-            content: content,
-            trigger: trigger
-        )
+            let trigger = UNCalendarNotificationTrigger(
+                dateMatching: components,
+                repeats: false
+            )
 
-        UNUserNotificationCenter.current().add(request) { error in
+            let request = UNNotificationRequest(
+                identifier: "plant-\(plant.id.uuidString)",
+                content: content,
+                trigger: trigger
+            )
 
-            if let error = error {
-                print("Notification scheduling failed: \(error)")
+            center.add(request) { error in
+
+                if let error = error {
+                    print("Notification scheduling failed: \(error)")
+                } else {
+                    print("Notification scheduled successfully.")
+                }
             }
         }
     }

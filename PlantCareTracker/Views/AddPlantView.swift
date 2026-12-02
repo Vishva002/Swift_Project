@@ -9,15 +9,23 @@ struct AddPlantView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
 
-    @State private var plantName = ""
-    @State private var plantType = ""
-    @State private var wateringInterval = 3
-    @State private var lastWatered = Date()
+    @StateObject private var viewModel = AddPlantViewModel()
+    @State private var selectedPhoto: PhotosPickerItem? = nil
 
-    @State private var selectedPhoto: PhotosPickerItem?
-    @State private var selectedImageData: Data?
+    // MARK: - Options
 
-    @State private var errorMessage = ""
+    private let locations = [
+        "Balcony",
+        "Living Room",
+        "Garden",
+        "Office"
+    ]
+
+    private let sunlightOptions = [
+        "Low",
+        "Moderate",
+        "High"
+    ]
 
     var body: some View {
 
@@ -31,7 +39,7 @@ struct AddPlantView: View {
 
                     VStack(spacing: 12) {
 
-                        if let imageData = selectedImageData,
+                        if let imageData = viewModel.selectedImageData,
                            let uiImage = UIImage(data: imageData) {
 
                             Image(uiImage: uiImage)
@@ -39,7 +47,9 @@ struct AddPlantView: View {
                                 .scaledToFill()
                                 .frame(height: 190)
                                 .frame(maxWidth: .infinity)
-                                .clipShape(RoundedRectangle(cornerRadius: 18))
+                                .clipShape(
+                                    RoundedRectangle(cornerRadius: 18)
+                                )
 
                         } else {
 
@@ -67,8 +77,7 @@ struct AddPlantView: View {
 
                         PhotosPicker(
                             selection: $selectedPhoto,
-                            matching: .images,
-                            photoLibrary: .shared()
+                            matching: .images
                         ) {
 
                             Label(
@@ -84,35 +93,165 @@ struct AddPlantView: View {
 
                     VStack(alignment: .leading, spacing: 15) {
 
-                        Label("Plant Information", systemImage: "leaf.fill")
-                            .font(.headline)
-                            .foregroundStyle(.green)
+                        Label(
+                            "Plant Information",
+                            systemImage: "leaf.fill"
+                        )
+                        .font(.headline)
+                        .foregroundStyle(.green)
 
-                        TextField("Plant Name", text: $plantName)
-                            .padding()
-                            .background(Color(.secondarySystemGroupedBackground))
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                        TextField(
+                            "Plant Name",
+                            text: $viewModel.plantName
+                        )
+                        .padding()
+                        .background(
+                            Color(.secondarySystemGroupedBackground)
+                        )
+                        .clipShape(
+                            RoundedRectangle(cornerRadius: 12)
+                        )
 
-                        TextField("Plant Type (Indoor / Outdoor)", text: $plantType)
-                            .padding()
-                            .background(Color(.secondarySystemGroupedBackground))
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                        TextField(
+                            "Plant Type (Indoor / Outdoor)",
+                            text: $viewModel.plantType
+                        )
+                        .padding()
+                        .background(
+                            Color(.secondarySystemGroupedBackground)
+                        )
+                        .clipShape(
+                            RoundedRectangle(cornerRadius: 12)
+                        )
                     }
                     .padding()
                     .background(Color(.systemBackground))
-                    .clipShape(RoundedRectangle(cornerRadius: 18))
+                    .clipShape(
+                        RoundedRectangle(cornerRadius: 18)
+                    )
+
+                    // MARK: - Plant Location
+
+                    VStack(alignment: .leading, spacing: 15) {
+
+                        Label(
+                            "Plant Location",
+                            systemImage: "location.fill"
+                        )
+                        .font(.headline)
+                        .foregroundStyle(.green)
+
+                        Picker(
+                            "Select Location",
+                            selection: $viewModel.location
+                        ) {
+
+                            ForEach(locations, id: \.self) { location in
+
+                                Text(location)
+                                    .tag(location)
+                            }
+                        }
+                        .pickerStyle(.menu)
+                    }
+                    .padding()
+                    .background(Color(.systemBackground))
+                    .clipShape(
+                        RoundedRectangle(cornerRadius: 18)
+                    )
+
+                    // MARK: - Sunlight Requirement
+
+                    VStack(alignment: .leading, spacing: 15) {
+
+                        Label(
+                            "Sunlight Requirement",
+                            systemImage: "sun.max.fill"
+                        )
+                        .font(.headline)
+                        .foregroundStyle(.orange)
+
+                        Picker(
+                            "Sunlight",
+                            selection: $viewModel.sunlightNeed
+                        ) {
+
+                            ForEach(
+                                sunlightOptions,
+                                id: \.self
+                            ) { sunlight in
+
+                                Text(sunlight)
+                                    .tag(sunlight)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+
+                        Text(sunlightDescription)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding()
+                    .background(Color(.systemBackground))
+                    .clipShape(
+                        RoundedRectangle(cornerRadius: 18)
+                    )
+
+                    // MARK: - Care Notes
+
+                    VStack(alignment: .leading, spacing: 15) {
+
+                        Label(
+                            "Care Notes",
+                            systemImage: "note.text"
+                        )
+                        .font(.headline)
+                        .foregroundStyle(.green)
+
+                        ZStack(alignment: .topLeading) {
+
+                            if viewModel.careNotes.isEmpty {
+
+                                Text("Add plant care instructions...")
+                                    .foregroundStyle(.secondary)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 16)
+                            }
+
+                            TextEditor(
+                                text: $viewModel.careNotes
+                            )
+                            .frame(height: 110)
+                            .scrollContentBackground(.hidden)
+                            .padding(6)
+                        }
+                        .background(
+                            Color(.secondarySystemGroupedBackground)
+                        )
+                        .clipShape(
+                            RoundedRectangle(cornerRadius: 12)
+                        )
+                    }
+                    .padding()
+                    .background(Color(.systemBackground))
+                    .clipShape(
+                        RoundedRectangle(cornerRadius: 18)
+                    )
 
                     // MARK: - Watering Details
 
                     VStack(alignment: .leading, spacing: 18) {
 
-                        Label("Watering Schedule", systemImage: "drop.fill")
-                            .font(.headline)
-                            .foregroundStyle(.blue)
+                        Label(
+                            "Watering Schedule",
+                            systemImage: "drop.fill"
+                        )
+                        .font(.headline)
+                        .foregroundStyle(.blue)
 
                         Stepper(
-                            "Water every \(wateringInterval) days",
-                            value: $wateringInterval,
+                            "Water every \(viewModel.wateringInterval) days",
+                            value: $viewModel.wateringInterval,
                             in: 1...30
                         )
 
@@ -120,20 +259,22 @@ struct AddPlantView: View {
 
                         DatePicker(
                             "Last Watered",
-                            selection: $lastWatered,
+                            selection: $viewModel.lastWatered,
                             in: ...Date(),
                             displayedComponents: .date
                         )
                     }
                     .padding()
                     .background(Color(.systemBackground))
-                    .clipShape(RoundedRectangle(cornerRadius: 18))
+                    .clipShape(
+                        RoundedRectangle(cornerRadius: 18)
+                    )
 
                     // MARK: - Error Message
 
-                    if !errorMessage.isEmpty {
+                    if !viewModel.errorMessage.isEmpty {
 
-                        Text(errorMessage)
+                        Text(viewModel.errorMessage)
                             .font(.caption)
                             .foregroundStyle(.red)
                     }
@@ -142,7 +283,13 @@ struct AddPlantView: View {
 
                     Button {
 
-                        savePlant()
+                        let saved = viewModel.savePlant(
+                            modelContext: modelContext
+                        )
+
+                        if saved {
+                            dismiss()
+                        }
 
                     } label: {
 
@@ -155,7 +302,9 @@ struct AddPlantView: View {
                         .frame(maxWidth: .infinity)
                         .padding()
                         .background(Color.green)
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                        .clipShape(
+                            RoundedRectangle(cornerRadius: 14)
+                        )
                     }
                 }
                 .padding()
@@ -163,6 +312,9 @@ struct AddPlantView: View {
             .background(Color(.systemGroupedBackground))
             .navigationTitle("Add New Plant")
             .navigationBarTitleDisplayMode(.inline)
+
+            // MARK: - Toolbar
+
             .toolbar {
 
                 ToolbarItem(placement: .topBarLeading) {
@@ -172,80 +324,60 @@ struct AddPlantView: View {
                     }
                 }
             }
-            .onChange(of: selectedPhoto) { _, newPhoto in
 
-                guard let newPhoto else {
+            // MARK: - Photo Selection
+
+            .onChange(of: selectedPhoto) { newPhoto in
+
+                guard let newPhoto = newPhoto else {
                     return
                 }
 
                 Task {
-                    await loadPhoto(from: newPhoto)
+
+                    do {
+
+                        if let imageData = try await newPhoto.loadTransferable(
+                            type: Data.self
+                        ) {
+
+                            viewModel.setImageData(imageData)
+
+                        } else {
+
+                            viewModel.errorMessage =
+                                "Unable to load selected photo."
+                        }
+
+                    } catch {
+
+                        viewModel.errorMessage =
+                            error.localizedDescription
+                    }
                 }
             }
         }
     }
 
-    // MARK: - Load Selected Photo
+    // MARK: - Sunlight Description
 
-    private func loadPhoto(from item: PhotosPickerItem) async {
+    private var sunlightDescription: String {
 
-        do {
+        switch viewModel.sunlightNeed {
 
-            if let imageData = try await item.loadTransferable(type: Data.self) {
+        case "Low":
+            return "Suitable for plants that need very little sunlight."
 
-                selectedImageData = imageData
-                errorMessage = ""
+        case "High":
+            return "Suitable for plants that need plenty of sunlight."
 
-            } else {
-
-                errorMessage = "Unable to load selected photo."
-            }
-
-        } catch {
-
-            errorMessage = "Photo loading failed: \(error.localizedDescription)"
-        }
-    }
-
-    // MARK: - Save Plant
-
-    private func savePlant() {
-
-        let newPlant = Plant(
-            name: plantName,
-            plantType: plantType,
-            wateringInterval: wateringInterval,
-            lastWatered: lastWatered,
-            imageName: "",
-            imageData: selectedImageData
-        )
-
-        modelContext.insert(newPlant)
-
-        do {
-
-            try modelContext.save()
-
-            dismiss()
-
-            Task {
-
-                let permissionGranted =
-                    await NotificationService.shared.requestPermission()
-
-                if permissionGranted {
-                    NotificationService.shared.scheduleReminder(
-                        for: newPlant
-                    )
-                }
-            }
-
-        } catch {
-
-            print("Plant saving failed: \(error)")
+        default:
+            return "Suitable for plants that need moderate sunlight."
         }
     }
 }
+
+// MARK: - Preview
 
 #Preview {
     AddPlantView()

@@ -9,11 +9,36 @@ struct EditPlantView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
 
-    @Bindable var plant: Plant
+    let plant: Plant
 
-    @State private var selectedPhoto: PhotosPickerItem?
-    @State private var selectedImageData: Data?
-    @State private var errorMessage = ""
+    @StateObject private var viewModel: EditPlantViewModel
+    @State private var selectedPhoto: PhotosPickerItem? = nil
+
+    // MARK: - Options
+
+    private let locations = [
+        "Balcony",
+        "Living Room",
+        "Garden",
+        "Office"
+    ]
+
+    private let sunlightOptions = [
+        "Low",
+        "Moderate",
+        "High"
+    ]
+
+    // MARK: - Initializer
+
+    init(plant: Plant) {
+
+        self.plant = plant
+
+        _viewModel = StateObject(
+            wrappedValue: EditPlantViewModel(plant: plant)
+        )
+    }
 
     // MARK: - Body
 
@@ -29,7 +54,7 @@ struct EditPlantView: View {
 
                     VStack(spacing: 12) {
 
-                        if let imageData = selectedImageData,
+                        if let imageData = viewModel.selectedImageData,
                            let uiImage = UIImage(data: imageData) {
 
                             Image(uiImage: uiImage)
@@ -71,13 +96,64 @@ struct EditPlantView: View {
 
                     TextField(
                         "Plant Name",
-                        text: $plant.name
+                        text: $viewModel.plantName
                     )
 
                     TextField(
                         "Plant Type",
-                        text: $plant.plantType
+                        text: $viewModel.plantType
                     )
+                }
+
+                // MARK: - Plant Location
+
+                Section("Plant Location") {
+
+                    Picker(
+                        "Select Location",
+                        selection: $viewModel.location
+                    ) {
+
+                        ForEach(locations, id: \.self) { location in
+
+                            Text(location)
+                                .tag(location)
+                        }
+                    }
+                }
+
+                // MARK: - Sunlight Requirement
+
+                Section("Sunlight Requirement") {
+
+                    Picker(
+                        "Sunlight",
+                        selection: $viewModel.sunlightNeed
+                    ) {
+
+                        ForEach(
+                            sunlightOptions,
+                            id: \.self
+                        ) { sunlight in
+
+                            Text(sunlight)
+                                .tag(sunlight)
+                        }
+                    }
+
+                    Text(sunlightDescription)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                // MARK: - Care Notes
+
+                Section("Care Notes") {
+
+                    TextEditor(
+                        text: $viewModel.careNotes
+                    )
+                    .frame(minHeight: 100)
                 }
 
                 // MARK: - Watering Details
@@ -85,14 +161,14 @@ struct EditPlantView: View {
                 Section("Watering Details") {
 
                     Stepper(
-                        "Water every \(plant.wateringInterval) days",
-                        value: $plant.wateringInterval,
+                        "Water every \(viewModel.wateringInterval) days",
+                        value: $viewModel.wateringInterval,
                         in: 1...30
                     )
 
                     DatePicker(
                         "Last Watered",
-                        selection: $plant.lastWatered,
+                        selection: $viewModel.lastWatered,
                         in: ...Date(),
                         displayedComponents: .date
                     )
@@ -100,11 +176,11 @@ struct EditPlantView: View {
 
                 // MARK: - Error Message
 
-                if !errorMessage.isEmpty {
+                if !viewModel.errorMessage.isEmpty {
 
                     Section {
 
-                        Text(errorMessage)
+                        Text(viewModel.errorMessage)
                             .foregroundStyle(.red)
                     }
                 }
@@ -113,15 +189,35 @@ struct EditPlantView: View {
 
                 Section {
 
-                    Button("Save Changes") {
+                    Button {
 
-                        saveChanges()
+                        let saved = viewModel.saveChanges(
+                            plant: plant,
+                            modelContext: modelContext
+                        )
+
+                        if saved {
+                            dismiss()
+                        }
+
+                    } label: {
+
+                        HStack {
+
+                            Spacer()
+
+                            Label(
+                                "Save Changes",
+                                systemImage: "checkmark.circle.fill"
+                            )
+                            .fontWeight(.bold)
+                            .foregroundStyle(.green)
+
+                            Spacer()
+                        }
                     }
-                    .fontWeight(.bold)
-                    .foregroundStyle(.green)
                 }
             }
-
             .navigationTitle("Edit Plant")
             .navigationBarTitleDisplayMode(.inline)
 
@@ -132,119 +228,59 @@ struct EditPlantView: View {
                 ToolbarItem(placement: .topBarLeading) {
 
                     Button("Cancel") {
-
                         dismiss()
                     }
                 }
             }
 
-            // MARK: - Load Existing Photo
-
-            .onAppear {
-
-                selectedImageData = plant.imageData
-            }
-
             // MARK: - Photo Selection
 
-            .onChange(of: selectedPhoto) { _, newPhoto in
+            .onChange(of: selectedPhoto) { newPhoto in
 
-                guard let newPhoto else {
+                guard let newPhoto = newPhoto else {
                     return
                 }
 
                 Task {
 
-                    await loadPhoto(from: newPhoto)
+                    do {
+
+                        if let imageData = try await newPhoto.loadTransferable(
+                            type: Data.self
+                        ) {
+
+                            viewModel.setImageData(imageData)
+
+                        } else {
+
+                            viewModel.errorMessage =
+                                "Unable to load photo."
+                        }
+
+                    } catch {
+
+                        viewModel.errorMessage =
+                            "Unable to load photo: \(error.localizedDescription)"
+                    }
                 }
             }
         }
     }
 
-    // MARK: - Load Photo
+    // MARK: - Sunlight Description
 
-    private func loadPhoto(from item: PhotosPickerItem) async {
+    private var sunlightDescription: String {
 
-        do {
+        switch viewModel.sunlightNeed {
 
-            if let data = try await item.loadTransferable(
-                type: Data.self
-            ) {
+        case "Low":
+            return "Suitable for plants that need very little sunlight."
 
-                selectedImageData = data
-                errorMessage = ""
+        case "High":
+            return "Suitable for plants that need plenty of sunlight."
 
-            } else {
-
-                errorMessage = "Unable to load photo."
-            }
-
-        } catch {
-
-            errorMessage = "Unable to load photo."
-        }
-    }
-
-    // MARK: - Save Changes
-
-    private func saveChanges() {
-
-        let trimmedName = plant.name.trimmingCharacters(
-            in: .whitespacesAndNewlines
-        )
-
-        let trimmedType = plant.plantType.trimmingCharacters(
-            in: .whitespacesAndNewlines
-        )
-
-        // Validate Plant Name
-
-        guard !trimmedName.isEmpty else {
-
-            errorMessage = "Please enter plant name."
-            return
-        }
-
-        // Validate Plant Type
-
-        guard !trimmedType.isEmpty else {
-
-            errorMessage = "Please enter plant type."
-            return
-        }
-
-        // Update Plant Information
-
-        plant.name = trimmedName
-        plant.plantType = trimmedType
-        plant.imageData = selectedImageData
-
-        do {
-
-            // Save updated plant
-
-            try modelContext.save()
-
-            // Cancel old watering reminder
-
-            NotificationService.shared.cancelReminder(
-                for: plant
-            )
-
-            // Schedule updated watering reminder
-
-            NotificationService.shared.scheduleReminder(
-                for: plant
-            )
-
-            // Close Edit Screen
-
-            dismiss()
-
-        } catch {
-
-            errorMessage =
-                "Unable to update plant: \(error.localizedDescription)"
+        default:
+            return "Suitable for plants that need moderate sunlight."
         }
     }
 }

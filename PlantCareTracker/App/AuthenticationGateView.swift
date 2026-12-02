@@ -4,12 +4,22 @@ import FirebaseAuth
 
 struct AuthenticationGateView: View {
 
+    // MARK: - State
+
     @State private var isChecking = true
     @State private var isUnlocked = false
+    @State private var isFirebaseAuthenticated = false
     @State private var showLogin = false
     @State private var errorMessage = ""
 
+    @State private var hasReceivedInitialAuthState = false
+
+    @State private var authListener:
+        AuthStateDidChangeListenerHandle?
+
     private let faceIDService = FaceIDService()
+
+    // MARK: - Body
 
     var body: some View {
 
@@ -18,20 +28,43 @@ struct AuthenticationGateView: View {
             if isChecking {
 
                 VStack(spacing: 15) {
-
                     ProgressView()
 
                     Text("Securing your app...")
                         .foregroundStyle(.secondary)
                 }
 
-            } else if isUnlocked && Auth.auth().currentUser != nil {
+            } else if isFirebaseAuthenticated && isUnlocked {
 
-                DashboardView()
+                DashboardView(
+                    onSignOut: {
+                        isFirebaseAuthenticated = false
+                        isUnlocked = false
+                        showLogin = true
+                        isChecking = false
+                    }
+                )
+                .id("dashboard")
 
-            } else if isUnlocked || showLogin {
+            } else if showLogin {
 
-                loginView
+                LoginView(
+                    onLoginSuccess: {
+                        isFirebaseAuthenticated =
+                            Auth.auth().currentUser != nil
+
+                        isUnlocked = true
+                        showLogin = false
+                    },
+                    onSignUpSuccess: {
+                        isFirebaseAuthenticated =
+                            Auth.auth().currentUser != nil
+
+                        isUnlocked = true
+                        showLogin = false
+                    }
+                )
+                .id("login")
 
             } else {
 
@@ -50,7 +83,6 @@ struct AuthenticationGateView: View {
                         .multilineTextAlignment(.center)
 
                     Button("Try Again") {
-
                         Task {
                             await authenticateUser()
                         }
@@ -66,22 +98,73 @@ struct AuthenticationGateView: View {
                 .padding()
             }
         }
-        .task {
-            await authenticateUser()
+
+        // MARK: - Firebase Authentication Listener
+
+        .onAppear {
+
+            guard authListener == nil else {
+                return
+            }
+
+            authListener =
+                Auth.auth().addStateDidChangeListener { _, user in
+
+                    Task { @MainActor in
+
+                        if !hasReceivedInitialAuthState {
+
+                            hasReceivedInitialAuthState = true
+
+                            if user != nil {
+
+                                isFirebaseAuthenticated = true
+                                await authenticateUser()
+
+                            } else {
+
+                                isFirebaseAuthenticated = false
+                                isUnlocked = false
+                                showLogin = true
+                                isChecking = false
+                            }
+
+                            return
+                        }
+
+                        if user != nil {
+
+                            isFirebaseAuthenticated = true
+                            isUnlocked = true
+                            showLogin = false
+                            errorMessage = ""
+                            isChecking = false
+
+                        } else {
+
+                            isFirebaseAuthenticated = false
+                            isUnlocked = false
+                            showLogin = true
+                            isChecking = false
+                            errorMessage = ""
+                        }
+                    }
+                }
+        }
+
+        // MARK: - Remove Listener
+
+        .onDisappear {
+
+            if let listener = authListener {
+
+                Auth.auth().removeStateDidChangeListener(listener)
+                authListener = nil
+            }
         }
     }
 
-    private var loginView: some View {
-
-        LoginView(
-            onLoginSuccess: {
-                isUnlocked = true
-            },
-            onSignUpSuccess: {
-                isUnlocked = true
-            }
-        )
-    }
+    // MARK: - Face ID Authentication
 
     private func authenticateUser() async {
 
@@ -93,6 +176,10 @@ struct AuthenticationGateView: View {
             let success = try await faceIDService.authenticate()
 
             isUnlocked = success
+
+            if !success {
+                errorMessage = "Authentication failed. Please try again."
+            }
 
         } catch {
 

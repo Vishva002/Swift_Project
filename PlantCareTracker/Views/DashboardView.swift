@@ -5,75 +5,22 @@ import UIKit
 
 struct DashboardView: View {
 
+    // MARK: - Sign Out Callback
+
+    var onSignOut: () -> Void = {}
+
+    // MARK: - SwiftData
+
     @Query private var plants: [Plant]
 
+    // MARK: - ViewModel
+
+    @StateObject private var viewModel = DashboardViewModel()
+
+    // MARK: - State
+
     @State private var showAddPlant = false
-
-    // MARK: - Needs Water Count
-
-    private var needsWaterCount: Int {
-
-        let calendar = Calendar.current
-        let today = calendar.startOfDay(for: Date())
-
-        return plants.filter { plant in
-
-            guard let nextDate = calendar.date(
-                byAdding: .day,
-                value: plant.wateringInterval,
-                to: plant.lastWatered
-            ) else {
-                return false
-            }
-
-            return calendar.startOfDay(for: nextDate) <= today
-
-        }.count
-    }
-
-    // MARK: - Watered Recently Count
-
-    private var wateredRecentlyCount: Int {
-
-        let calendar = Calendar.current
-
-        guard let sevenDaysAgo = calendar.date(
-            byAdding: .day,
-            value: -7,
-            to: Date()
-        ) else {
-            return 0
-        }
-
-        return plants.filter {
-
-            $0.lastWatered >= sevenDaysAgo &&
-            $0.lastWatered <= Date()
-
-        }.count
-    }
-
-    // MARK: - Recently Added Count
-
-    private var recentlyAddedCount: Int {
-
-        let calendar = Calendar.current
-
-        guard let sevenDaysAgo = calendar.date(
-            byAdding: .day,
-            value: -7,
-            to: Date()
-        ) else {
-            return 0
-        }
-
-        return plants.filter {
-
-            $0.createdAt >= sevenDaysAgo &&
-            $0.createdAt <= Date()
-
-        }.count
-    }
+    @State private var showProfile = false
 
     // MARK: - Body
 
@@ -122,21 +69,21 @@ struct DashboardView: View {
 
                             StatCard(
                                 title: "Needs Water",
-                                count: "\(needsWaterCount)",
+                                count: "\(viewModel.needsWaterCount(for: plants))",
                                 icon: "drop.fill",
                                 color: .blue
                             )
 
                             StatCard(
                                 title: "Watered Recently",
-                                count: "\(wateredRecentlyCount)",
+                                count: "\(viewModel.wateredRecentlyCount(for: plants))",
                                 icon: "checkmark.circle.fill",
                                 color: .teal
                             )
 
                             StatCard(
                                 title: "Recently Added",
-                                count: "\(recentlyAddedCount)",
+                                count: "\(viewModel.recentlyAddedCount(for: plants))",
                                 icon: "plus.circle.fill",
                                 color: .orange
                             )
@@ -179,13 +126,14 @@ struct DashboardView: View {
                                 Text("No Plants Added Yet")
                                     .font(.headline)
 
-                                Text("Start your plant collection by adding your first plant.")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                                    .multilineTextAlignment(.center)
+                                Text(
+                                    "Start your plant collection by adding your first plant."
+                                )
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
 
                                 Button("Add Your First Plant") {
-
                                     showAddPlant = true
                                 }
                                 .buttonStyle(.borderedProminent)
@@ -205,9 +153,7 @@ struct DashboardView: View {
                             ForEach(plants.prefix(3)) { plant in
 
                                 NavigationLink {
-
                                     PlantDetailView(plant: plant)
-
                                 } label: {
 
                                     HStack(spacing: 12) {
@@ -218,7 +164,10 @@ struct DashboardView: View {
                                             Image(uiImage: uiImage)
                                                 .resizable()
                                                 .scaledToFill()
-                                                .frame(width: 55, height: 55)
+                                                .frame(
+                                                    width: 55,
+                                                    height: 55
+                                                )
                                                 .clipShape(
                                                     RoundedRectangle(
                                                         cornerRadius: 12
@@ -230,7 +179,10 @@ struct DashboardView: View {
                                             Image(systemName: "leaf.fill")
                                                 .font(.title2)
                                                 .foregroundStyle(.green)
-                                                .frame(width: 55, height: 55)
+                                                .frame(
+                                                    width: 55,
+                                                    height: 55
+                                                )
                                                 .background(
                                                     Color.green.opacity(0.1)
                                                 )
@@ -284,12 +236,19 @@ struct DashboardView: View {
 
             .toolbar {
 
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .topBarTrailing) {
 
                     Button {
+                        showProfile = true
+                    } label: {
 
+                        Image(systemName: "person.crop.circle")
+                            .font(.title3)
+                            .foregroundStyle(.green)
+                    }
+
+                    Button {
                         showAddPlant = true
-
                     } label: {
 
                         Image(systemName: "plus")
@@ -301,8 +260,19 @@ struct DashboardView: View {
             // MARK: - Add Plant Sheet
 
             .sheet(isPresented: $showAddPlant) {
-
                 AddPlantView()
+            }
+
+            // MARK: - Profile Sheet
+
+            .sheet(isPresented: $showProfile) {
+
+                ProfileView(
+                    onSignOut: {
+                        showProfile = false
+                        onSignOut()
+                    }
+                )
             }
         }
     }
@@ -335,15 +305,18 @@ struct StatCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
-        .background(Color(.secondarySystemGroupedBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .background(
+            Color(.secondarySystemGroupedBackground)
+        )
+        .clipShape(
+            RoundedRectangle(cornerRadius: 16)
+        )
     }
 }
 
 // MARK: - Preview
 
 #Preview {
-
     DashboardView()
         .modelContainer(for: Plant.self)
 }

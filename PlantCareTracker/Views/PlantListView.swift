@@ -5,44 +5,15 @@ import UIKit
 
 struct PlantListView: View {
 
-    @Query(sort: \Plant.name) private var plants: [Plant]
+    @Query(sort: \Plant.name)
+    private var plants: [Plant]
 
-    @State private var searchText = ""
-    @State private var selectedFilter = "All"
-
-    // MARK: - Filter Options
-
-    private let filterOptions = [
-        "All",
-        "Needs Water",
-        "Healthy"
-    ]
+    @StateObject private var viewModel = PlantListViewModel()
 
     // MARK: - Filtered Plants
 
     private var filteredPlants: [Plant] {
-
-        let searchFiltered = plants.filter { plant in
-
-            searchText.isEmpty ||
-            plant.name.localizedCaseInsensitiveContains(searchText) ||
-            plant.plantType.localizedCaseInsensitiveContains(searchText)
-        }
-
-        switch selectedFilter {
-
-        case "Needs Water":
-
-            return searchFiltered.filter { needsWater($0) }
-
-        case "Healthy":
-
-            return searchFiltered.filter { !needsWater($0) }
-
-        default:
-
-            return searchFiltered
-        }
+        viewModel.filteredPlants(from: plants)
     }
 
     // MARK: - Body
@@ -51,18 +22,16 @@ struct PlantListView: View {
 
         VStack(spacing: 0) {
 
-            // MARK: - Filter Options
+            // MARK: - Watering Status Filter
 
             ScrollView(.horizontal, showsIndicators: false) {
 
                 HStack(spacing: 10) {
 
-                    ForEach(filterOptions, id: \.self) { option in
+                    ForEach(viewModel.filterOptions, id: \.self) { option in
 
                         Button {
-
-                            selectedFilter = option
-
+                            viewModel.selectedFilter = option
                         } label: {
 
                             Text(option)
@@ -71,12 +40,12 @@ struct PlantListView: View {
                                 .padding(.horizontal, 18)
                                 .padding(.vertical, 10)
                                 .background(
-                                    selectedFilter == option
+                                    viewModel.selectedFilter == option
                                     ? Color.green
                                     : Color(.secondarySystemGroupedBackground)
                                 )
                                 .foregroundStyle(
-                                    selectedFilter == option
+                                    viewModel.selectedFilter == option
                                     ? .white
                                     : .primary
                                 )
@@ -88,6 +57,101 @@ struct PlantListView: View {
                 .padding(.vertical, 12)
             }
 
+            // MARK: - Location and Type Filters
+
+            HStack(spacing: 12) {
+
+                // Location Filter
+
+                VStack(alignment: .leading, spacing: 5) {
+
+                    Text("Location")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+
+                    Menu {
+
+                        ForEach(viewModel.locationOptions, id: \.self) { location in
+
+                            Button {
+                                viewModel.selectedLocation = location
+                            } label: {
+
+                                if viewModel.selectedLocation == location {
+                                    Label(location, systemImage: "checkmark")
+                                } else {
+                                    Text(location)
+                                }
+                            }
+                        }
+
+                    } label: {
+
+                        HStack {
+
+                            Text(viewModel.selectedLocation)
+                                .lineLimit(1)
+
+                            Spacer()
+
+                            Image(systemName: "chevron.down")
+                                .font(.caption)
+                        }
+                        .font(.subheadline)
+                        .fontWeight(.medium)
+                        .padding(12)
+                        .background(Color(.secondarySystemGroupedBackground))
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                    }
+                }
+
+                // Plant Type Filter
+
+                VStack(alignment: .leading, spacing: 5) {
+
+                    Text("Plant Type")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+
+                    Menu {
+
+                        ForEach(viewModel.plantTypeOptions, id: \.self) { type in
+
+                            Button {
+                                viewModel.selectedPlantType = type
+                            } label: {
+
+                                if viewModel.selectedPlantType == type {
+                                    Label(type, systemImage: "checkmark")
+                                } else {
+                                    Text(type)
+                                }
+                            }
+                        }
+
+                    } label: {
+
+                        HStack {
+
+                            Text(viewModel.selectedPlantType)
+                                .lineLimit(1)
+
+                            Spacer()
+
+                            Image(systemName: "chevron.down")
+                                .font(.caption)
+                        }
+                        .font(.subheadline)
+                        .fontWeight(.medium)
+                        .padding(12)
+                        .background(Color(.secondarySystemGroupedBackground))
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                    }
+                }
+            }
+            .padding(.horizontal)
+            .padding(.bottom, 12)
+
             // MARK: - Plant List
 
             Group {
@@ -95,9 +159,9 @@ struct PlantListView: View {
                 if filteredPlants.isEmpty {
 
                     ContentUnavailableView(
-                        emptyTitle,
-                        systemImage: emptyImage,
-                        description: Text(emptyDescription)
+                        viewModel.emptyTitle,
+                        systemImage: viewModel.emptyImage,
+                        description: Text(viewModel.emptyDescription)
                     )
 
                 } else {
@@ -114,7 +178,7 @@ struct PlantListView: View {
 
                                 HStack(spacing: 15) {
 
-                                    // MARK: - Plant Image
+                                    // Plant Image
 
                                     if let imageData = plant.imageData,
                                        let uiImage = UIImage(data: imageData) {
@@ -133,15 +197,13 @@ struct PlantListView: View {
                                             .font(.system(size: 28))
                                             .foregroundStyle(.green)
                                             .frame(width: 65, height: 65)
-                                            .background(
-                                                Color.green.opacity(0.1)
-                                            )
+                                            .background(Color.green.opacity(0.1))
                                             .clipShape(
                                                 RoundedRectangle(cornerRadius: 12)
                                             )
                                     }
 
-                                    // MARK: - Plant Information
+                                    // Plant Information
 
                                     VStack(alignment: .leading, spacing: 6) {
 
@@ -153,6 +215,10 @@ struct PlantListView: View {
                                             .font(.subheadline)
                                             .foregroundStyle(.secondary)
 
+                                        Text(plant.location)
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+
                                         Text(
                                             "Water every \(plant.wateringInterval) days"
                                         )
@@ -162,15 +228,17 @@ struct PlantListView: View {
 
                                     Spacer()
 
-                                    // MARK: - Watering Status
+                                    // Watering Status
 
                                     Image(
-                                        systemName: needsWater(plant)
+                                        systemName: viewModel.needsWater(plant)
                                         ? "drop.fill"
                                         : "checkmark.circle.fill"
                                     )
                                     .foregroundStyle(
-                                        needsWater(plant) ? .blue : .green
+                                        viewModel.needsWater(plant)
+                                        ? .blue
+                                        : .green
                                     )
                                 }
                                 .padding(.vertical, 6)
@@ -184,74 +252,12 @@ struct PlantListView: View {
         .navigationTitle("My Plants")
         .navigationBarTitleDisplayMode(.large)
 
-        // MARK: - Search
+        // Search
 
         .searchable(
-            text: $searchText,
+            text: $viewModel.searchText,
             prompt: "Search plants"
         )
-    }
-
-    // MARK: - Empty State
-
-    private var emptyTitle: String {
-
-        if !searchText.isEmpty {
-            return "No Results Found"
-        }
-
-        if selectedFilter == "Needs Water" {
-            return "No Plants Need Water"
-        }
-
-        if selectedFilter == "Healthy" {
-            return "No Healthy Plants"
-        }
-
-        return "No Plants Yet"
-    }
-
-    private var emptyImage: String {
-
-        selectedFilter == "Needs Water"
-        ? "drop"
-        : "leaf"
-    }
-
-    private var emptyDescription: String {
-
-        if !searchText.isEmpty {
-            return "Try searching with another plant name or type."
-        }
-
-        if selectedFilter == "Needs Water" {
-            return "All your plants are doing well!"
-        }
-
-        if selectedFilter == "Healthy" {
-            return "No healthy plants found."
-        }
-
-        return "Add a plant to see it here."
-    }
-
-    // MARK: - Needs Water Calculation
-
-    private func needsWater(_ plant: Plant) -> Bool {
-
-        let calendar = Calendar.current
-
-        guard let nextWateringDate = calendar.date(
-            byAdding: .day,
-            value: plant.wateringInterval,
-            to: plant.lastWatered
-        ) else {
-
-            return false
-        }
-
-        return calendar.startOfDay(for: nextWateringDate) <=
-               calendar.startOfDay(for: Date())
     }
 }
 
@@ -260,7 +266,6 @@ struct PlantListView: View {
 #Preview {
 
     NavigationStack {
-
         PlantListView()
     }
     .modelContainer(for: Plant.self)
