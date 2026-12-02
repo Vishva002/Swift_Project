@@ -11,125 +11,152 @@ struct LoginView: View {
     var onLoginSuccess: () -> Void = {}
     var onSignUpSuccess: () -> Void = {}
 
+    private var isFormValid: Bool {
+        !email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        !password.isEmpty
+    }
+
     var body: some View {
 
         NavigationStack {
 
-            VStack(spacing: 25) {
+            ScrollView {
 
-                Spacer()
+                VStack(spacing: 25) {
 
-                // App Logo
-                Image(systemName: "leaf.fill")
-                    .font(.system(size: 65))
-                    .foregroundStyle(.green)
+                    Spacer(minLength: 30)
 
-                Text("Plant Care Tracker")
-                    .font(.largeTitle)
-                    .fontWeight(.bold)
+                    // MARK: - App Logo
 
-                Text("Welcome Back!")
-                    .font(.title2)
-                    .fontWeight(.semibold)
+                    Image(systemName: "leaf.fill")
+                        .font(.system(size: 65))
+                        .foregroundStyle(.green)
 
-                Text("Login to take care of your plants")
-                    .foregroundStyle(.secondary)
+                    Text("Plant Care Tracker")
+                        .font(.largeTitle)
+                        .fontWeight(.bold)
 
-                // Login Form
-                VStack(spacing: 18) {
+                    Text("Welcome Back!")
+                        .font(.title2)
+                        .fontWeight(.semibold)
 
-                    TextField("Email Address", text: $email)
-                        .keyboardType(.emailAddress)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .padding()
-                        .background(Color.gray.opacity(0.1))
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                    Text("Login to take care of your plants")
+                        .foregroundStyle(.secondary)
 
-                    SecureField("Password", text: $password)
-                        .padding()
-                        .background(Color.gray.opacity(0.1))
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
-                }
+                    // MARK: - Login Form
 
-                // Error Message
-                if !viewModel.errorMessage.isEmpty {
-                    Text(viewModel.errorMessage)
-                        .foregroundStyle(.red)
-                        .font(.caption)
-                        .multilineTextAlignment(.center)
-                }
+                    VStack(spacing: 18) {
 
-                // Forgot Password
-                HStack {
-                    Spacer()
+                        TextField("Email Address", text: $email)
+                            .keyboardType(.emailAddress)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .padding()
+                            .background(Color.gray.opacity(0.1))
+                            .clipShape(
+                                RoundedRectangle(cornerRadius: 12)
+                            )
 
-                    Button("Forgot Password?") {
-                        print("Forgot Password clicked")
+                        SecureField("Password", text: $password)
+                            .padding()
+                            .background(Color.gray.opacity(0.1))
+                            .clipShape(
+                                RoundedRectangle(cornerRadius: 12)
+                            )
                     }
-                    .foregroundStyle(.green)
-                }
 
-                // Sign In Button
-                Button {
+                    // MARK: - Error Message
 
-                    Task {
+                    if !viewModel.errorMessage.isEmpty {
 
-                        await viewModel.signIn(
-                            email: email.trimmingCharacters(
-                                in: .whitespacesAndNewlines
-                            ),
-                            password: password
+                        Text(viewModel.errorMessage)
+                            .foregroundStyle(.red)
+                            .font(.caption)
+                            .multilineTextAlignment(.center)
+                    }
+
+                    // MARK: - Forgot Password
+
+                    HStack {
+                        Spacer()
+
+                        Button("Forgot Password?") {
+                            // Password reset will be implemented
+                            // through AuthenticationService.
+                            print("Forgot Password clicked")
+                        }
+                        .foregroundStyle(.green)
+                    }
+
+                    // MARK: - Sign In Button
+
+                    Button {
+
+                        Task {
+
+                            await viewModel.signIn(
+                                email: email.trimmingCharacters(
+                                    in: .whitespacesAndNewlines
+                                ),
+                                password: password
+                            )
+
+                            if viewModel.isAuthenticated {
+                                onLoginSuccess()
+                            }
+                        }
+
+                    } label: {
+
+                        HStack {
+
+                            if viewModel.isLoading {
+
+                                ProgressView()
+                                    .tint(.white)
+
+                            } else {
+
+                                Text("Sign In")
+                                    .fontWeight(.bold)
+                            }
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                        .foregroundStyle(.white)
+                        .background(.green)
+                        .clipShape(
+                            RoundedRectangle(cornerRadius: 12)
                         )
+                    }
+                    .disabled(!isFormValid || viewModel.isLoading)
+                    .opacity(
+                        (!isFormValid || viewModel.isLoading) ? 0.6 : 1
+                    )
 
-                        if viewModel.isAuthenticated {
-                            onLoginSuccess()
+                    // MARK: - Sign Up Navigation
+
+                    HStack {
+
+                        Text("Don't have an account?")
+                            .foregroundStyle(.secondary)
+
+                        NavigationLink(
+                            destination: SignUpView(
+                                onSignUpSuccess: onSignUpSuccess
+                            )
+                        ) {
+
+                            Text("Sign Up")
+                                .fontWeight(.bold)
+                                .foregroundStyle(.green)
                         }
                     }
 
-                } label: {
-
-                    if viewModel.isLoading {
-
-                        ProgressView()
-                            .tint(.white)
-                            .frame(maxWidth: .infinity)
-                            .padding()
-                            .background(.green)
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
-
-                    } else {
-
-                        Text("Sign In")
-                            .fontWeight(.bold)
-                            .foregroundStyle(.white)
-                            .frame(maxWidth: .infinity)
-                            .padding()
-                            .background(.green)
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
-                    }
+                    Spacer(minLength: 30)
                 }
-                .disabled(viewModel.isLoading)
-
-                // Sign Up Navigation
-                HStack {
-
-                    Text("Don't have an account?")
-                        .foregroundStyle(.secondary)
-
-                    NavigationLink(
-                        destination: SignUpView(onSignUpSuccess: onSignUpSuccess)
-                    ) {
-
-                        Text("Sign Up")
-                            .fontWeight(.bold)
-                            .foregroundStyle(.green)
-                    }
-                }
-
-                Spacer()
+                .padding(25)
             }
-            .padding(25)
             .navigationBarHidden(true)
         }
     }

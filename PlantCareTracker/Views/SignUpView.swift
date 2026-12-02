@@ -9,136 +9,162 @@ struct SignUpView: View {
     @State private var email = ""
     @State private var password = ""
     @State private var confirmPassword = ""
-
     @State private var validationMessage = ""
 
     var onSignUpSuccess: () -> Void = {}
 
     var body: some View {
 
-        VStack(spacing: 22) {
+        ScrollView {
 
-            Spacer()
+            VStack(spacing: 22) {
 
-            Image(systemName: "leaf.fill")
-                .font(.system(size: 60))
-                .foregroundStyle(.green)
+                Spacer(minLength: 25)
 
-            Text("Create Account")
-                .font(.largeTitle)
-                .fontWeight(.bold)
+                // MARK: - App Logo
 
-            Text("Join us and start caring for your plants")
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
+                Image(systemName: "leaf.fill")
+                    .font(.system(size: 60))
+                    .foregroundStyle(.green)
 
-            VStack(spacing: 15) {
+                Text("Create Account")
+                    .font(.largeTitle)
+                    .fontWeight(.bold)
 
-                TextField("Full Name", text: $fullName)
-                    .textContentType(.name)
-                    .padding()
-                    .background(Color.gray.opacity(0.1))
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
-
-                TextField("Email Address", text: $email)
-                    .keyboardType(.emailAddress)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .padding()
-                    .background(Color.gray.opacity(0.1))
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
-
-                SecureField("Password", text: $password)
-                    .padding()
-                    .background(Color.gray.opacity(0.1))
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
-
-                SecureField("Confirm Password", text: $confirmPassword)
-                    .padding()
-                    .background(Color.gray.opacity(0.1))
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
-            }
-
-            if !validationMessage.isEmpty {
-                Text(validationMessage)
-                    .foregroundStyle(.red)
-                    .font(.caption)
-            }
-
-            if !viewModel.errorMessage.isEmpty {
-                Text(viewModel.errorMessage)
-                    .foregroundStyle(.red)
-                    .font(.caption)
+                Text("Join us and start caring for your plants")
+                    .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
-            }
 
-            Button {
+                // MARK: - Registration Form
 
-                Task {
+                VStack(spacing: 15) {
 
-                    validationMessage = ""
+                    TextField("Full Name", text: $fullName)
+                        .textContentType(.name)
+                        .textInputAutocapitalization(.words)
+                        .padding()
+                        .background(Color.gray.opacity(0.1))
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
 
-                    let trimmedName = fullName.trimmingCharacters(
-                        in: .whitespacesAndNewlines
-                    )
+                    TextField("Email Address", text: $email)
+                        .keyboardType(.emailAddress)
+                        .textContentType(.emailAddress)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .padding()
+                        .background(Color.gray.opacity(0.1))
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
 
-                    let trimmedEmail = email.trimmingCharacters(
-                        in: .whitespacesAndNewlines
-                    )
+                    SecureField("Password", text: $password)
+                        .textContentType(.newPassword)
+                        .padding()
+                        .background(Color.gray.opacity(0.1))
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
 
-                    if trimmedName.isEmpty {
-                        validationMessage = "Please enter your name."
+                    SecureField("Confirm Password", text: $confirmPassword)
+                        .textContentType(.newPassword)
+                        .padding()
+                        .background(Color.gray.opacity(0.1))
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                }
 
-                    } else if trimmedEmail.isEmpty || password.isEmpty {
-                        validationMessage = "Please fill all required fields."
+                // MARK: - Validation Message
 
-                    } else if password != confirmPassword {
-                        validationMessage = "Passwords do not match."
+                if !validationMessage.isEmpty {
 
-                    } else if password.count < 6 {
-                        validationMessage = "Password must contain at least 6 characters."
+                    Text(validationMessage)
+                        .foregroundStyle(.red)
+                        .font(.caption)
+                        .multilineTextAlignment(.center)
+                }
 
-                    } else {
+                // MARK: - Firebase Error
 
-                        await viewModel.signUp(
-                            name: trimmedName,
-                            email: trimmedEmail,
-                            password: password
+                if !viewModel.errorMessage.isEmpty {
+
+                    Text(viewModel.errorMessage)
+                        .foregroundStyle(.red)
+                        .font(.caption)
+                        .multilineTextAlignment(.center)
+                }
+
+                // MARK: - Create Account Button
+
+                Button {
+
+                    Task {
+
+                        validationMessage = ""
+
+                        let trimmedName = fullName.trimmingCharacters(
+                            in: .whitespacesAndNewlines
                         )
 
-                        if viewModel.isAuthenticated {
-                            onSignUpSuccess()
+                        let trimmedEmail = email.trimmingCharacters(
+                            in: .whitespacesAndNewlines
+                        )
+
+                        if trimmedName.isEmpty {
+
+                            validationMessage = "Please enter your name."
+
+                        } else if trimmedEmail.isEmpty || password.isEmpty || confirmPassword.isEmpty {
+
+                            validationMessage = "Please fill all required fields."
+
+                        } else if !trimmedEmail.contains("@") || !trimmedEmail.contains(".") {
+
+                            validationMessage = "Please enter a valid email address."
+
+                        } else if password != confirmPassword {
+
+                            validationMessage = "Passwords do not match."
+
+                        } else if password.count < 6 {
+
+                            validationMessage = "Password must contain at least 6 characters."
+
+                        } else {
+
+                            await viewModel.signUp(
+                                name: trimmedName,
+                                email: trimmedEmail,
+                                password: password
+                            )
+
+                            if viewModel.isAuthenticated {
+                                onSignUpSuccess()
+                            }
                         }
                     }
+
+                } label: {
+
+                    HStack {
+
+                        if viewModel.isLoading {
+
+                            ProgressView()
+                                .tint(.white)
+
+                        } else {
+
+                            Text("Create Account")
+                                .fontWeight(.bold)
+                        }
+                    }
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity)
+                    .padding()
+                    .background(.green)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
                 }
+                .disabled(viewModel.isLoading)
 
-            } label: {
-
-                if viewModel.isLoading {
-
-                    ProgressView()
-                        .tint(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding()
-                        .background(.green)
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
-
-                } else {
-
-                    Text("Create Account")
-                        .fontWeight(.bold)
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding()
-                        .background(.green)
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
-                }
+                Spacer(minLength: 25)
             }
-            .disabled(viewModel.isLoading)
-
-            Spacer()
+            .padding(25)
         }
-        .padding(25)
         .navigationTitle("Sign Up")
         .navigationBarTitleDisplayMode(.inline)
     }

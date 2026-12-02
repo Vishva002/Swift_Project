@@ -11,7 +11,8 @@ struct DashboardView: View {
 
     // MARK: - SwiftData
 
-    @Query private var plants: [Plant]
+    @Query(sort: \Plant.createdAt, order: .reverse)
+    private var plants: [Plant]
 
     // MARK: - ViewModel
 
@@ -68,7 +69,7 @@ struct DashboardView: View {
                             )
 
                             StatCard(
-                                title: "Needs Water",
+                                title: "Needs Water Today",
                                 count: "\(viewModel.needsWaterCount(for: plants))",
                                 icon: "drop.fill",
                                 color: .blue
@@ -148,7 +149,7 @@ struct DashboardView: View {
 
                         } else {
 
-                            // MARK: - Plant List Preview
+                            // MARK: - Recent Plants
 
                             ForEach(plants.prefix(3)) { plant in
 
@@ -158,16 +159,15 @@ struct DashboardView: View {
 
                                     HStack(spacing: 12) {
 
+                                        // Plant Image
+
                                         if let imageData = plant.imageData,
                                            let uiImage = UIImage(data: imageData) {
 
                                             Image(uiImage: uiImage)
                                                 .resizable()
                                                 .scaledToFill()
-                                                .frame(
-                                                    width: 55,
-                                                    height: 55
-                                                )
+                                                .frame(width: 55, height: 55)
                                                 .clipShape(
                                                     RoundedRectangle(
                                                         cornerRadius: 12
@@ -179,10 +179,7 @@ struct DashboardView: View {
                                             Image(systemName: "leaf.fill")
                                                 .font(.title2)
                                                 .foregroundStyle(.green)
-                                                .frame(
-                                                    width: 55,
-                                                    height: 55
-                                                )
+                                                .frame(width: 55, height: 55)
                                                 .background(
                                                     Color.green.opacity(0.1)
                                                 )
@@ -192,6 +189,8 @@ struct DashboardView: View {
                                                     )
                                                 )
                                         }
+
+                                        // Plant Information
 
                                         VStack(
                                             alignment: .leading,
@@ -205,6 +204,17 @@ struct DashboardView: View {
                                             Text(plant.plantType)
                                                 .font(.subheadline)
                                                 .foregroundStyle(.secondary)
+
+                                            Text(plant.location)
+                                                .font(.caption)
+                                                .foregroundStyle(.secondary)
+
+                                            Text(wateringStatus(for: plant))
+                                                .font(.caption)
+                                                .fontWeight(.semibold)
+                                                .foregroundStyle(
+                                                    wateringStatusColor(for: plant)
+                                                )
                                         }
 
                                         Spacer()
@@ -274,6 +284,56 @@ struct DashboardView: View {
                     }
                 )
             }
+        }
+    }
+
+    // MARK: - Watering Status
+
+    private func wateringStatus(for plant: Plant) -> String {
+
+        let calendar = Calendar.current
+
+        guard let nextDate = calendar.date(
+            byAdding: .day,
+            value: plant.wateringInterval,
+            to: plant.lastWatered
+        ) else {
+            return "Unknown"
+        }
+
+        let today = calendar.startOfDay(for: Date())
+        let nextWateringDay = calendar.startOfDay(for: nextDate)
+
+        if nextWateringDay <= today {
+            return "Needs Water Today"
+        } else if let tomorrow = calendar.date(
+            byAdding: .day,
+            value: 1,
+            to: today
+        ), nextWateringDay <= tomorrow {
+            return "Water Soon"
+        } else {
+            return "Healthy"
+        }
+    }
+
+    // MARK: - Status Color
+
+    private func wateringStatusColor(for plant: Plant) -> Color {
+
+        switch wateringStatus(for: plant) {
+
+        case "Needs Water Today":
+            return .red
+
+        case "Water Soon":
+            return .orange
+
+        case "Healthy":
+            return .green
+
+        default:
+            return .secondary
         }
     }
 }

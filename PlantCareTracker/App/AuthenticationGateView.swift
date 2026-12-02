@@ -28,6 +28,7 @@ struct AuthenticationGateView: View {
             if isChecking {
 
                 VStack(spacing: 15) {
+
                     ProgressView()
 
                     Text("Securing your app...")
@@ -38,10 +39,7 @@ struct AuthenticationGateView: View {
 
                 DashboardView(
                     onSignOut: {
-                        isFirebaseAuthenticated = false
-                        isUnlocked = false
-                        showLogin = true
-                        isChecking = false
+                        handleSignedOut()
                     }
                 )
                 .id("dashboard")
@@ -50,23 +48,17 @@ struct AuthenticationGateView: View {
 
                 LoginView(
                     onLoginSuccess: {
-                        isFirebaseAuthenticated =
-                            Auth.auth().currentUser != nil
-
-                        isUnlocked = true
-                        showLogin = false
+                        handleLoginSuccess()
                     },
                     onSignUpSuccess: {
-                        isFirebaseAuthenticated =
-                            Auth.auth().currentUser != nil
-
-                        isUnlocked = true
-                        showLogin = false
+                        handleLoginSuccess()
                     }
                 )
                 .id("login")
 
             } else {
+
+                // MARK: - Authentication Required
 
                 VStack(spacing: 20) {
 
@@ -82,6 +74,8 @@ struct AuthenticationGateView: View {
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
 
+                    // Try Face ID Again
+
                     Button("Try Again") {
                         Task {
                             await authenticateUser()
@@ -90,8 +84,12 @@ struct AuthenticationGateView: View {
                     .buttonStyle(.borderedProminent)
                     .tint(.green)
 
+                    // Manual Login Fallback
+
                     Button("Continue with Email Login") {
+
                         showLogin = true
+                        errorMessage = ""
                     }
                     .foregroundStyle(.green)
                 }
@@ -102,70 +100,102 @@ struct AuthenticationGateView: View {
         // MARK: - Firebase Authentication Listener
 
         .onAppear {
-
-            guard authListener == nil else {
-                return
-            }
-
-            authListener =
-                Auth.auth().addStateDidChangeListener { _, user in
-
-                    Task { @MainActor in
-
-                        if !hasReceivedInitialAuthState {
-
-                            hasReceivedInitialAuthState = true
-
-                            if user != nil {
-
-                                isFirebaseAuthenticated = true
-                                await authenticateUser()
-
-                            } else {
-
-                                isFirebaseAuthenticated = false
-                                isUnlocked = false
-                                showLogin = true
-                                isChecking = false
-                            }
-
-                            return
-                        }
-
-                        if user != nil {
-
-                            isFirebaseAuthenticated = true
-                            isUnlocked = true
-                            showLogin = false
-                            errorMessage = ""
-                            isChecking = false
-
-                        } else {
-
-                            isFirebaseAuthenticated = false
-                            isUnlocked = false
-                            showLogin = true
-                            isChecking = false
-                            errorMessage = ""
-                        }
-                    }
-                }
+            addAuthenticationListener()
         }
 
         // MARK: - Remove Listener
 
         .onDisappear {
+            removeAuthenticationListener()
+        }
+    }
 
-            if let listener = authListener {
+    // MARK: - Add Firebase Listener
 
-                Auth.auth().removeStateDidChangeListener(listener)
-                authListener = nil
+    private func addAuthenticationListener() {
+
+        guard authListener == nil else {
+            return
+        }
+
+        authListener = Auth.auth().addStateDidChangeListener {
+            _, user in
+
+            Task { @MainActor in
+
+                // Initial Firebase authentication check
+
+                if !hasReceivedInitialAuthState {
+
+                    hasReceivedInitialAuthState = true
+
+                    if user != nil {
+
+                        isFirebaseAuthenticated = true
+
+                        // Existing session requires Face ID.
+
+                        await authenticateUser()
+
+                    } else {
+
+                        isFirebaseAuthenticated = false
+                        isUnlocked = false
+                        showLogin = true
+                        isChecking = false
+                    }
+
+                    return
+                }
+
+                // Firebase sign-out event
+
+                if user == nil {
+
+                    handleSignedOut()
+
+                } else {
+
+                    isFirebaseAuthenticated = true
+                }
             }
         }
     }
 
+    // MARK: - Remove Firebase Listener
+
+    private func removeAuthenticationListener() {
+
+        if let listener = authListener {
+
+            Auth.auth().removeStateDidChangeListener(listener)
+
+            authListener = nil
+        }
+    }
+
+    // MARK: - Handle Login Success
+
+    private func handleLoginSuccess() {
+
+        guard Auth.auth().currentUser != nil else {
+
+            errorMessage =
+                "Unable to verify your account. Please try again."
+
+            return
+        }
+
+        isFirebaseAuthenticated = true
+        isUnlocked = true
+        showLogin = false
+        isChecking = false
+        errorMessage = ""
+    }
+
     // MARK: - Face ID Authentication
 
+    @MainActor
     private func authenticateUser() async {
 
         isChecking = true
@@ -177,19 +207,42 @@ struct AuthenticationGateView: View {
 
             isUnlocked = success
 
-            if !success {
-                errorMessage = "Authentication failed. Please try again."
+            if success {
+
+                errorMessage = ""
+
+            } else {
+
+                errorMessage =
+                    "Authentication failed. Please try again."
             }
 
         } catch {
 
-            errorMessage = error.localizedDescription
             isUnlocked = false
+
+            errorMessage = error.localizedDescription
         }
 
         isChecking = false
     }
+
+    // MARK: - Handle Sign Out
+
+    // Firebase sign-out is already handled by ProfileViewModel.
+    // This function only updates the authentication UI.
+
+    private func handleSignedOut() {
+
+        isFirebaseAuthenticated = false
+        isUnlocked = false
+        showLogin = true
+        isChecking = false
+        errorMessage = ""
+    }
 }
+
+// MARK: - Preview
 
 #Preview {
     AuthenticationGateView()

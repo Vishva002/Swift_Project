@@ -32,7 +32,7 @@ struct PlantCareTrackerApp: App {
 
     var body: some Scene {
         WindowGroup {
-            AuthenticationGateView()
+            AppLaunchView()
         }
         .modelContainer(sharedModelContainer)
     }

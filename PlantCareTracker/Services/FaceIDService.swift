@@ -4,14 +4,18 @@ import LocalAuthentication
 
 class FaceIDService {
 
+    // MARK: - Face ID Authentication
+
     func authenticate() async throws -> Bool {
 
         let context = LAContext()
 
         var error: NSError?
 
+        // Check whether Face ID is available
+
         guard context.canEvaluatePolicy(
-            .deviceOwnerAuthentication,
+            .deviceOwnerAuthenticationWithBiometrics,
             error: &error
         ) else {
 
@@ -20,14 +24,32 @@ class FaceIDService {
                 code: 1,
                 userInfo: [
                     NSLocalizedDescriptionKey:
-                    "Face ID and device passcode are unavailable."
+                    "Face ID is unavailable. Please continue with email login."
                 ]
             )
         }
 
-        return try await context.evaluatePolicy(
-            .deviceOwnerAuthentication,
-            localizedReason: "Unlock Plant Care Tracker"
+        // Check biometric type
+
+        guard context.biometryType == .faceID else {
+
+            throw NSError(
+                domain: "AuthenticationError",
+                code: 2,
+                userInfo: [
+                    NSLocalizedDescriptionKey:
+                    "Face ID is not available on this device."
+                ]
+            )
+        }
+
+        // Perform Face ID authentication
+
+        let success = try await context.evaluatePolicy(
+            .deviceOwnerAuthenticationWithBiometrics,
+            localizedReason: "Unlock Plant Care Tracker using Face ID"
         )
+
+        return success
     }
 }

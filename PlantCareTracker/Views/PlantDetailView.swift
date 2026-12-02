@@ -47,7 +47,6 @@ struct PlantDetailView: View {
                     } else {
 
                         ZStack {
-
                             Color.green.opacity(0.1)
 
                             Image(systemName: "leaf.fill")
@@ -88,7 +87,6 @@ struct PlantDetailView: View {
                     // Location
 
                     HStack {
-
                         Label(
                             "Location",
                             systemImage: "location.fill"
@@ -105,7 +103,6 @@ struct PlantDetailView: View {
                     // Sunlight Requirement
 
                     HStack {
-
                         Label(
                             "Sunlight",
                             systemImage: "sun.max.fill"
@@ -157,6 +154,8 @@ struct PlantDetailView: View {
                         .font(.title3)
                         .fontWeight(.bold)
 
+                    // Watering Interval
+
                     HStack {
 
                         Label(
@@ -173,6 +172,8 @@ struct PlantDetailView: View {
                     }
 
                     Divider()
+
+                    // Last Watered
 
                     HStack {
 
@@ -192,6 +193,8 @@ struct PlantDetailView: View {
 
                     Divider()
 
+                    // Next Watering
+
                     HStack {
 
                         Label(
@@ -210,6 +213,8 @@ struct PlantDetailView: View {
 
                     Divider()
 
+                    // Current Status
+
                     HStack {
 
                         Text("Current Status")
@@ -217,18 +222,10 @@ struct PlantDetailView: View {
                         Spacer()
 
                         Label(
-                            viewModel.needsWater(plant)
-                            ? "Needs Water"
-                            : "Healthy",
-                            systemImage: viewModel.needsWater(plant)
-                            ? "drop.fill"
-                            : "checkmark.circle.fill"
+                            viewModel.wateringStatus(for: plant),
+                            systemImage: statusIcon
                         )
-                        .foregroundStyle(
-                            viewModel.needsWater(plant)
-                            ? .blue
-                            : .green
-                        )
+                        .foregroundStyle(statusColor)
                     }
                 }
                 .padding()
@@ -299,7 +296,6 @@ struct PlantDetailView: View {
             ToolbarItem(placement: .topBarTrailing) {
 
                 Button {
-
                     showEditSheet = true
 
                 } label: {
@@ -313,7 +309,6 @@ struct PlantDetailView: View {
         // MARK: - Edit Sheet
 
         .sheet(isPresented: $showEditSheet) {
-
             EditPlantView(plant: plant)
         }
 
@@ -382,6 +377,40 @@ struct PlantDetailView: View {
         } message: {
 
             Text(viewModel.errorMessage)
+        }
+    }
+
+    // MARK: - Status Icon
+
+    private var statusIcon: String {
+
+        switch viewModel.wateringStatus(for: plant) {
+
+        case "Needs Water Today":
+            return "drop.fill"
+
+        case "Water Soon":
+            return "clock.fill"
+
+        default:
+            return "checkmark.circle.fill"
+        }
+    }
+
+    // MARK: - Status Color
+
+    private var statusColor: Color {
+
+        switch viewModel.wateringStatus(for: plant) {
+
+        case "Needs Water Today":
+            return .red
+
+        case "Water Soon":
+            return .orange
+
+        default:
+            return .green
         }
     }
 }

@@ -14,7 +14,6 @@ class PlantDetailViewModel: ObservableObject {
     // MARK: - Next Watering Date
 
     func nextWateringDate(for plant: Plant) -> Date {
-
         Calendar.current.date(
             byAdding: .day,
             value: plant.wateringInterval,
@@ -24,8 +23,31 @@ class PlantDetailViewModel: ObservableObject {
 
     // MARK: - Watering Status
 
-    func needsWater(_ plant: Plant) -> Bool {
+    func wateringStatus(for plant: Plant) -> String {
+        let calendar = Calendar.current
 
+        let today = calendar.startOfDay(for: Date())
+
+        let nextDate = calendar.startOfDay(
+            for: nextWateringDate(for: plant)
+        )
+
+        if nextDate <= today {
+            return "Needs Water Today"
+        } else if calendar.dateComponents(
+            [.day],
+            from: today,
+            to: nextDate
+        ).day == 1 {
+            return "Water Soon"
+        } else {
+            return "Healthy"
+        }
+    }
+
+    // MARK: - Needs Water Check
+
+    func needsWater(_ plant: Plant) -> Bool {
         let calendar = Calendar.current
 
         let nextDate = nextWateringDate(for: plant)
@@ -40,11 +62,9 @@ class PlantDetailViewModel: ObservableObject {
         plant: Plant,
         modelContext: ModelContext
     ) {
-
         plant.lastWatered = Date()
 
         do {
-
             try modelContext.save()
 
             // Cancel previous reminder
@@ -57,7 +77,6 @@ class PlantDetailViewModel: ObservableObject {
             errorMessage = ""
 
         } catch {
-
             errorMessage = error.localizedDescription
         }
     }
@@ -76,14 +95,12 @@ class PlantDetailViewModel: ObservableObject {
         modelContext.delete(plant)
 
         do {
-
             try modelContext.save()
 
             errorMessage = ""
             return true
 
         } catch {
-
             errorMessage = "Unable to delete plant: \(error.localizedDescription)"
             return false
         }

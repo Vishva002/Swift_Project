@@ -5,8 +5,12 @@ import UIKit
 
 struct PlantListView: View {
 
+    // MARK: - SwiftData
+
     @Query(sort: \Plant.name)
     private var plants: [Plant]
+
+    // MARK: - ViewModel
 
     @StateObject private var viewModel = PlantListViewModel()
 
@@ -100,8 +104,12 @@ struct PlantListView: View {
                         .font(.subheadline)
                         .fontWeight(.medium)
                         .padding(12)
-                        .background(Color(.secondarySystemGroupedBackground))
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .background(
+                            Color(.secondarySystemGroupedBackground)
+                        )
+                        .clipShape(
+                            RoundedRectangle(cornerRadius: 10)
+                        )
                     }
                 }
 
@@ -144,8 +152,12 @@ struct PlantListView: View {
                         .font(.subheadline)
                         .fontWeight(.medium)
                         .padding(12)
-                        .background(Color(.secondarySystemGroupedBackground))
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .background(
+                            Color(.secondarySystemGroupedBackground)
+                        )
+                        .clipShape(
+                            RoundedRectangle(cornerRadius: 10)
+                        )
                     }
                 }
             }
@@ -178,7 +190,7 @@ struct PlantListView: View {
 
                                 HStack(spacing: 15) {
 
-                                    // Plant Image
+                                    // MARK: - Plant Image
 
                                     if let imageData = plant.imageData,
                                        let uiImage = UIImage(data: imageData) {
@@ -188,7 +200,9 @@ struct PlantListView: View {
                                             .scaledToFill()
                                             .frame(width: 65, height: 65)
                                             .clipShape(
-                                                RoundedRectangle(cornerRadius: 12)
+                                                RoundedRectangle(
+                                                    cornerRadius: 12
+                                                )
                                             )
 
                                     } else {
@@ -197,15 +211,22 @@ struct PlantListView: View {
                                             .font(.system(size: 28))
                                             .foregroundStyle(.green)
                                             .frame(width: 65, height: 65)
-                                            .background(Color.green.opacity(0.1))
+                                            .background(
+                                                Color.green.opacity(0.1)
+                                            )
                                             .clipShape(
-                                                RoundedRectangle(cornerRadius: 12)
+                                                RoundedRectangle(
+                                                    cornerRadius: 12
+                                                )
                                             )
                                     }
 
-                                    // Plant Information
+                                    // MARK: - Plant Information
 
-                                    VStack(alignment: .leading, spacing: 6) {
+                                    VStack(
+                                        alignment: .leading,
+                                        spacing: 6
+                                    ) {
 
                                         Text(plant.name)
                                             .font(.headline)
@@ -224,22 +245,25 @@ struct PlantListView: View {
                                         )
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
+
+                                        // Three Watering Statuses
+
+                                        Text(wateringStatus(for: plant))
+                                            .font(.caption)
+                                            .fontWeight(.semibold)
+                                            .foregroundStyle(
+                                                wateringStatusColor(for: plant)
+                                            )
                                     }
 
                                     Spacer()
 
-                                    // Watering Status
+                                    // MARK: - Status Icon
 
-                                    Image(
-                                        systemName: viewModel.needsWater(plant)
-                                        ? "drop.fill"
-                                        : "checkmark.circle.fill"
-                                    )
-                                    .foregroundStyle(
-                                        viewModel.needsWater(plant)
-                                        ? .blue
-                                        : .green
-                                    )
+                                    Image(systemName: statusIcon(for: plant))
+                                        .foregroundStyle(
+                                            wateringStatusColor(for: plant)
+                                        )
                                 }
                                 .padding(.vertical, 6)
                             }
@@ -252,19 +276,90 @@ struct PlantListView: View {
         .navigationTitle("My Plants")
         .navigationBarTitleDisplayMode(.large)
 
-        // Search
+        // MARK: - Search
 
         .searchable(
             text: $viewModel.searchText,
             prompt: "Search plants"
         )
     }
+
+    // MARK: - Watering Status
+
+    private func wateringStatus(for plant: Plant) -> String {
+
+        let calendar = Calendar.current
+
+        guard let nextDate = calendar.date(
+            byAdding: .day,
+            value: plant.wateringInterval,
+            to: plant.lastWatered
+        ) else {
+            return "Unknown"
+        }
+
+        let today = calendar.startOfDay(for: Date())
+        let nextWateringDay = calendar.startOfDay(for: nextDate)
+
+        if nextWateringDay <= today {
+            return "Needs Water Today"
+        }
+
+        if let tomorrow = calendar.date(
+            byAdding: .day,
+            value: 1,
+            to: today
+        ), nextWateringDay <= tomorrow {
+            return "Water Soon"
+        }
+
+        return "Healthy"
+    }
+
+    // MARK: - Status Color
+
+    private func wateringStatusColor(for plant: Plant) -> Color {
+
+        switch wateringStatus(for: plant) {
+
+        case "Needs Water Today":
+            return .red
+
+        case "Water Soon":
+            return .orange
+
+        case "Healthy":
+            return .green
+
+        default:
+            return .secondary
+        }
+    }
+
+    // MARK: - Status Icon
+
+    private func statusIcon(for plant: Plant) -> String {
+
+        switch wateringStatus(for: plant) {
+
+        case "Needs Water Today":
+            return "drop.fill"
+
+        case "Water Soon":
+            return "exclamationmark.circle.fill"
+
+        case "Healthy":
+            return "checkmark.circle.fill"
+
+        default:
+            return "questionmark.circle"
+        }
+    }
 }
 
 // MARK: - Preview
 
 #Preview {
-
     NavigationStack {
         PlantListView()
     }

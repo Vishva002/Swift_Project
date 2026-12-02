@@ -9,13 +9,13 @@ class ProfileViewModel: ObservableObject {
 
     // MARK: - User Information
 
-    @Published var userName: String = ""
-    @Published var email: String = ""
-    @Published var profileImageData: Data? = nil
+    @Published var userName = ""
+    @Published var email = ""
+    @Published var profileImageData: Data?
 
     // MARK: - Error Message
 
-    @Published var errorMessage: String = ""
+    @Published var errorMessage = ""
 
     // MARK: - Authentication Service
 
@@ -26,15 +26,12 @@ class ProfileViewModel: ObservableObject {
     func loadProfile() {
 
         guard let user = Auth.auth().currentUser else {
-
             errorMessage = "No authenticated user found."
             return
         }
 
         userName = user.displayName ?? "Plant Lover"
         email = user.email ?? "No email available"
-
-        // Load saved profile photo
 
         let photoKey = "profilePhoto_\(user.uid)"
 
@@ -50,14 +47,13 @@ class ProfileViewModel: ObservableObject {
     func saveProfilePhoto(_ data: Data) {
 
         guard let user = Auth.auth().currentUser else {
-
             errorMessage = "User not authenticated."
             return
         }
 
         guard let image = UIImage(data: data),
               let compressedData = image.jpegData(
-                compressionQuality: 0.7
+                compressionQuality: 0.5
               ) else {
 
             errorMessage = "Unable to process selected image."
@@ -80,6 +76,7 @@ class ProfileViewModel: ObservableObject {
     func removeProfilePhoto() {
 
         guard let user = Auth.auth().currentUser else {
+            errorMessage = "User not authenticated."
             return
         }
 
@@ -90,6 +87,7 @@ class ProfileViewModel: ObservableObject {
         )
 
         profileImageData = nil
+        errorMessage = ""
     }
 
     // MARK: - Sign Out
@@ -97,14 +95,11 @@ class ProfileViewModel: ObservableObject {
     func signOut() -> Bool {
 
         do {
-
             try authService.signOut()
-
             errorMessage = ""
             return true
 
         } catch {
-
             errorMessage = "Sign out failed: \(error.localizedDescription)"
             return false
         }

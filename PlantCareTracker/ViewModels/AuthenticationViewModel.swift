@@ -17,6 +17,10 @@ class AuthenticationViewModel: ObservableObject {
         isLoading = true
         errorMessage = ""
 
+        defer {
+            isLoading = false
+        }
+
         do {
             try await authService.signUp(
                 name: name,
@@ -28,9 +32,8 @@ class AuthenticationViewModel: ObservableObject {
 
         } catch {
             errorMessage = error.localizedDescription
+            isAuthenticated = false
         }
-
-        isLoading = false
     }
 
     // MARK: - Sign In
@@ -38,6 +41,10 @@ class AuthenticationViewModel: ObservableObject {
 
         isLoading = true
         errorMessage = ""
+
+        defer {
+            isLoading = false
+        }
 
         do {
             try await authService.signIn(
@@ -49,13 +56,14 @@ class AuthenticationViewModel: ObservableObject {
 
         } catch {
             errorMessage = error.localizedDescription
+            isAuthenticated = false
         }
-
-        isLoading = false
     }
 
     // MARK: - Sign Out
     func signOut() {
+
+        errorMessage = ""
 
         do {
             try authService.signOut()
