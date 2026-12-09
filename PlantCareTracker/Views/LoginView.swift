@@ -12,8 +12,9 @@ struct LoginView: View {
     var onSignUpSuccess: () -> Void = {}
 
     private var isFormValid: Bool {
-        !email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
-        !password.isEmpty
+        !email.trimmingCharacters(
+            in: .whitespacesAndNewlines
+        ).isEmpty && !password.isEmpty
     }
 
     var body: some View {
@@ -78,14 +79,18 @@ struct LoginView: View {
                     // MARK: - Forgot Password
 
                     HStack {
+
                         Spacer()
 
-                        Button("Forgot Password?") {
-                            // Password reset will be implemented
-                            // through AuthenticationService.
-                            print("Forgot Password clicked")
+                        NavigationLink {
+                            ForgotPasswordView(
+                                initialEmail: email
+                            )
+                        } label: {
+
+                            Text("Forgot Password?")
+                                .foregroundStyle(.green)
                         }
-                        .foregroundStyle(.green)
                     }
 
                     // MARK: - Sign In Button
